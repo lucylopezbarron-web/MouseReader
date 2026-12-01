@@ -258,7 +258,9 @@ class Watcher:
         This is asked both by the fast watch and by the system's own watch on
         Windows, so the second to ask finds nothing left to do and says nothing.
         """
-        if (self._talking and self.settings["click_stops"] and not self.settings["queue"]):
+        # A click is a person saying "stop", so it stops, even while other
+        # words are lined up waiting. The line-up is dropped with it.
+        if self._talking and self.settings["click_stops"]:
             log("click seen")
             self.hush("mouse click")
 

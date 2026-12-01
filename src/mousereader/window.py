@@ -223,9 +223,6 @@ class Window(QMainWindow):
         )
         self.multiple.toggled.connect(self._on_multiple)
         layout.addWidget(self.multiple)
-        # A click that stops the voice makes no sense while things are lining
-        # up: that click is how the next thing is picked.
-        self.click_stops.setEnabled(not self.multiple.isChecked())
 
         leave_out = QLabel("Leave out of the reading:")
         leave_out.setStyleSheet("color: #777; font-size: 11px;")
@@ -550,7 +547,6 @@ class Window(QMainWindow):
 
     def _on_multiple(self, on):
         self.settings["queue"] = bool(on)
-        self.click_stops.setEnabled(not on)
 
     def _on_left_out(self, key, on):
         self.settings[key] = bool(on)
