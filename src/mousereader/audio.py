@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import wave
 
 import numpy as np
@@ -18,6 +19,15 @@ def _linux_player():
         if shutil.which(name):
             return [name] + extra
     return []
+
+
+def _wav_seconds(path) -> float:
+    """How long a wav lasts, from the file itself."""
+    try:
+        with wave.open(path, "rb") as w:
+            return w.getnframes() / float(w.getframerate() or 1)
+    except Exception:
+        return 0.0
 
 
 def _write_wav(samples, rate, volume) -> str:
@@ -43,18 +53,24 @@ class _WinSound:
 
     def __init__(self, path):
         self._done = threading.Event()
-        self._thread = threading.Thread(target=self._run, args=(path,), daemon=True)
-        self._thread.start()
-
-    def _run(self, path):
+        # Windows only lets a stop interrupt a sound started in the background.
+        # A blocking play runs to its end whatever anyone asks, so this starts
+        # the sound in the background and keeps its length to know when it ends.
+        self._seconds = _wav_seconds(path)
         try:
             import winsound
-            winsound.PlaySound(path, winsound.SND_FILENAME)
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
         except Exception:
-            pass
-        finally:
             self._done.set()
             _forget(path)
+            return
+        timer = threading.Timer(self._seconds + 0.15, self._finish, args=(path,))
+        timer.daemon = True
+        timer.start()
+
+    def _finish(self, path):
+        self._done.set()
+        _forget(path)
 
     def poll(self):
         """None while it is still playing, 0 once it is finished."""
