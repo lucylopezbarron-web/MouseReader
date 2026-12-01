@@ -6,6 +6,7 @@ there the app uses the copy. Same app, one honest difference.
 
 import subprocess
 import sys
+import threading
 
 
 def highlight() -> str:
@@ -138,6 +139,75 @@ def _windows_class() -> str:
         return buf.value
     except Exception:
         return ""
+
+
+# ----- Windows: the system says when the mouse is pressed, anywhere -------
+WH_MOUSE_LL = 14
+WM_MOUSE_PRESSES = (0x0201, 0x0204, 0x0207)  # left, right, middle going down
+_HOOKS = {}  # the hook has to stay alive, or Windows forgets it
+
+
+def click_hook(on_click) -> bool:
+    """Windows: ask the system to say every time the mouse is pressed.
+
+    Asking the button "are you down?" five hundred times a second can miss a
+    quick click, and can answer "up" for a press that is happening. The
+    system's own low-level watch sees each press as it happens, in any
+    program. Says whether the watch is running.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except Exception:
+        return False
+
+    ready = threading.Event()
+    state = {"ok": False}
+
+    def watch():
+        try:
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            procedure = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int,
+                                           wintypes.WPARAM, wintypes.LPARAM)
+            user32.SetWindowsHookExW.restype = ctypes.c_void_p
+            user32.SetWindowsHookExW.argtypes = [ctypes.c_int, procedure,
+                                                 ctypes.c_void_p, wintypes.DWORD]
+            user32.CallNextHookEx.restype = ctypes.c_ssize_t
+            user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                                              wintypes.WPARAM, wintypes.LPARAM]
+            user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG),
+                                           ctypes.c_void_p, wintypes.UINT, wintypes.UINT]
+
+            def pressed(code, what, where):
+                if code >= 0 and what in WM_MOUSE_PRESSES:
+                    try:
+                        on_click()
+                    except Exception:
+                        pass
+                return user32.CallNextHookEx(None, code, what, where)
+
+            callback = procedure(pressed)
+            _HOOKS["callback"] = callback
+            hook = user32.SetWindowsHookExW(WH_MOUSE_LL, callback, None, 0)
+            if not hook:
+                ready.set()
+                return
+            _HOOKS["hook"] = hook
+            state["ok"] = True
+            ready.set()
+            # A watch is answered by the thread that set it, and only while
+            # that thread is taking messages. This is what takes them.
+            msg = wintypes.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                pass
+        except Exception:
+            ready.set()
+
+    threading.Thread(target=watch, daemon=True).start()
+    ready.wait(2.0)
+    return state["ok"]
 
 
 def send_copy() -> bool:

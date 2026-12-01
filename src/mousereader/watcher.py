@@ -91,6 +91,9 @@ class Watcher:
         self._clicks = threading.Thread(target=self._watch_clicks, daemon=True)
         self._clicks.start()
         if sys.platform == "win32":
+            hooked = doors.click_hook(self._click_stopped)
+            log("click watch: %s" % ("system hook" if hooked else "polling only"))
+        if sys.platform == "win32":
             threading.Thread(target=self._watch_selection, daemon=True).start()
         threading.Thread(target=self._warm, daemon=True).start()
 
@@ -234,6 +237,10 @@ class Watcher:
                 if self._halt.is_set() or self._stop.is_set():
                     break
                 self.player.play(nxt, nrate, self.settings["volume"])
+                if self._halt.is_set() or self._stop.is_set():
+                    # The stop came in the instant the next piece was starting.
+                    self.player.stop()
+                    break
             while self.player.playing() and not self._halt.is_set() and not self._stop.is_set():
                 time.sleep(0.05)
         except Exception as e:
@@ -245,6 +252,16 @@ class Watcher:
         if not self._halt.is_set():
             self.on_state("idle")
 
+    def _click_stopped(self):
+        """A press anywhere while words are being said stops them.
+
+        This is asked both by the fast watch and by the system's own watch on
+        Windows, so the second to ask finds nothing left to do and says nothing.
+        """
+        if (self._talking and self.settings["click_stops"] and not self.settings["queue"]):
+            log("click seen")
+            self.hush("mouse click")
+
     def _watch_clicks(self):
         """A click anywhere stops the talking. Watching only; never grabbing."""
         was_down = doors.mouse_pressed()
@@ -252,14 +269,11 @@ class Watcher:
         while not self._stop.wait(CLICK_POLL):
             try:
                 down = doors.mouse_pressed()
-                # Only a click while words are actually being heard stops them. A
-                # click made while the sound is still being made used to cancel it,
-                # which is exactly what a person is doing while waiting.
-                # With Multiple on, a click never stops anything: the person is
-                # picking the next thing to queue.
-                if (down and not was_down and self._talking and self.settings["click_stops"]
-                        and not self.settings["queue"] and self.player.playing()):
-                    self.hush("mouse click")
+                # A click while words are being said stops them, even if the
+                # sound for the next piece is still being made. A click that
+                # only queues the next thing never stops anything.
+                if down and not was_down:
+                    self._click_stopped()
                 was_down = down
             except Exception as e:
                 # Asking about the mouse can fail for a moment. The watch has to
