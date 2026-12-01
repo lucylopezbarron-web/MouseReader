@@ -293,21 +293,36 @@ class Watcher:
         was_down = doors.mouse_pressed()
         start = doors.cursor_pos()
         since = time.time()
+        on_ours = True
         while not self._stop.wait(CLICK_POLL):
             down = doors.mouse_pressed()
             if down and not was_down:
                 start = doors.cursor_pos()
                 since = time.time()
+                # A press that starts on our own window is moving the window,
+                # not choosing words. Nothing there should be copied.
+                on_ours = doors.ours_at(start)
             elif was_down and not down:
                 here = doors.cursor_pos()
-                dragged = (abs(here[0] - start[0]) + abs(here[1] - start[1])) > 6
-                if dragged and time.time() - since > 0.08 and self.settings["read_highlight"]:
+                moved = abs(here[0] - start[0]) + abs(here[1] - start[1])
+                held = time.time() - since
+                # A small, quick press is a click, not a highlight. Only a real
+                # drag asks the program for its words.
+                if (not on_ours and self.settings["read_highlight"]
+                        and (moved > 40 or held > 0.5)):
+                    before = squeeze(doors.copied())
                     time.sleep(0.05)
                     if doors.send_copy():
                         time.sleep(0.12)
                         text = squeeze(doors.copied())
                         self._last_copy = text
-                        if (text and len(text) >= MIN_CHARS and doors.speakable(text)
+                        # The same copy as before means nothing was highlighted:
+                        # a window was being moved, or a click slipped. That is
+                        # only read when nothing is being said, so it can never
+                        # talk over a stop.
+                        if (text and len(text) >= MIN_CHARS
+                                and (text != before or not self._talking)
+                                and doors.speakable(text)
                                 and not self._recently_said(text, time.time())):
                             self._start_speaking(text, "highlight")
             was_down = down

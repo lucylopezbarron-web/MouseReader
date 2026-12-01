@@ -340,6 +340,10 @@ class Window(QMainWindow):
         elif kind in (QEvent.MouseButtonPress, QEvent.KeyPress, QEvent.Wheel,
                       QEvent.FocusIn, QEvent.Enter):
             self._wake()
+            if kind == QEvent.MouseButtonPress:
+                # A click on the app itself always stops the voice. This does not
+                # depend on the system telling us about the mouse.
+                self.watcher.hush("clicked the window")
         return False
 
     def _check_idle(self):

@@ -4,6 +4,7 @@ Linux has a real highlight a program may read. Windows and macOS do not, so
 there the app uses the copy. Same app, one honest difference.
 """
 
+import os
 import subprocess
 import sys
 import threading
@@ -91,6 +92,26 @@ def mouse_pressed() -> bool:
     if sys.platform == "win32":
         return _mouse_pressed_windows()
     return False
+
+
+def ours_at(point) -> bool:
+    """Is the window under this point one of MouseReader's own?"""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        import ctypes.wintypes
+        user32 = ctypes.windll.user32
+        user32.WindowFromPoint.restype = ctypes.c_void_p
+        here = ctypes.wintypes.POINT(int(point[0]), int(point[1]))
+        hwnd = user32.WindowFromPoint(here)
+        if not hwnd:
+            return False
+        apart = ctypes.wintypes.DWORD()
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(apart))
+        return apart.value == os.getpid()
+    except Exception:
+        return False
 
 
 def cursor_pos():
