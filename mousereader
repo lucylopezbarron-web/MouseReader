@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Launch MouseReader from its own folder.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+cd "$HERE" || exit 1
+# Qt needs one small library that some Linux systems keep system-wide and some
+# do not. If it is not installed, the copy in vendor/ is used instead.
+LIBDIR="$HERE/vendor/extracted/usr/lib/x86_64-linux-gnu"
+if [ -d "$LIBDIR" ]; then
+  export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+export PYTHONPATH="$HERE/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$HERE/.venv/bin/python" -m mousereader.main "$@"

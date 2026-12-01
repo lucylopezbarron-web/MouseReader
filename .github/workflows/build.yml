@@ -1,0 +1,51 @@
+name: Build
+
+# Runs on GitHub's own computers, so the Windows file can be built without
+# owning a Windows machine set up for building.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: MouseReader-linux
+          - os: windows-latest
+            artifact: MouseReader-windows
+          - os: macos-latest
+            artifact: MouseReader-macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Fetch the voice
+        run: python -m mousereader.fetch_voice
+        env:
+          PYTHONPATH: src
+
+      - name: Pack one file
+        shell: bash
+        run: |
+          sep=":"
+          if [ "${{ runner.os }}" = "Windows" ]; then sep=";"; fi
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name MouseReader --paths src \
+            --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
+            --add-data "assets${sep}assets" run.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/*

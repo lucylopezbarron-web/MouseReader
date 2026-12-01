@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MouseReader
+Comment=Highlight or copy words anywhere and hear them read out loud
+Exec=/media/lucy/FlameVault/MouseReader/mousereader
+Icon=/media/lucy/FlameVault/MouseReader/assets/logo.png
+Terminal=false
+Categories=Utility;Accessibility;AudioVideo;

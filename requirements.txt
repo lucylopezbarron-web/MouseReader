@@ -1,0 +1,8 @@
+kokoro-onnx
+numpy
+pyperclip
+python-xlib; sys_platform == "linux"
+PySide6-Essentials
+PySide6-Addons
+faster-whisper
+pyspellchecker

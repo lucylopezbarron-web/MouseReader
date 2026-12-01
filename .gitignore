@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+*.spec
+dist/
+.DS_Store
+
+# The voice is 340 MB, so it is fetched once instead of living in git.
+assets/kokoro-v1.0.onnx
+assets/voices-v1.0.bin
+assets/*.part
+
+# My own working notes, not part of the app.
+PLAN.md
+
+# This machine's copy of a library Ubuntu sometimes lacks; not part of the app.
+vendor/
