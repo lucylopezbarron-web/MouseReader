@@ -79,10 +79,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # One file per system, named so the three never collide.
+          case "${{ runner.os }}" in
+            Windows) mine="dist/MouseReader.exe" ;;
+            macOS) mine="dist/MouseReader.dmg" ;;
+            *) mine="dist/MouseReader" ;;
+          esac
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" --title "MouseReader $GITHUB_REF_NAME" \
               --notes "Offline reading out loud for Windows, Mac and Linux." || true
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release upload "$GITHUB_REF_NAME" "$mine" --clobber
 
   # No Mac to test on, so one of GitHub's own Macs does the looking. It runs
   # the app, puts a real click into the machine, and says what happened.

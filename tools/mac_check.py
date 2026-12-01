@@ -50,6 +50,16 @@ def post_click(down=True):
     Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
 
+def let_go(doors):
+    """Make sure the button is up before the next check, or nothing sees a press."""
+    post_click(False)
+    for _ in range(200):
+        if not doors.mouse_pressed():
+            return True
+        time.sleep(0.01)
+    return False
+
+
 class FakeVoice:
     """A voice that is instant, so the checks do not wait for a sentence."""
 
@@ -128,12 +138,14 @@ def main():
                     break
                 time.sleep(0.01)
         finally:
-            post_click(False)
+            let_go(doors)
         if not seen:
             raise AssertionError("a real click went in and the app did not see it")
         return "a real click was seen"
 
     def click_stops():
+        if not let_go(doors):
+            raise SkipAlert("the mouse button would not come back up")
         player = FakePlayer()
         w = watcher.Watcher(test_settings, voice=FakeVoice(), player=player)
         try:
@@ -146,8 +158,14 @@ def main():
             if not w._talking:
                 raise AssertionError("never started talking")
             post_click(True)
-            time.sleep(0.05)
-            post_click(False)
+            held = False
+            for _ in range(100):
+                if doors.mouse_pressed():
+                    held = True
+                    break
+                time.sleep(0.01)
+            if not held:
+                raise AssertionError("the click never showed as pressed")
             stopped = False
             for _ in range(300):
                 if player.stopped and not w._talking:
@@ -158,6 +176,7 @@ def main():
                 raise AssertionError("a click did not stop the talking")
             return "a click stopped the talking"
         finally:
+            let_go(doors)
             w.stop()
 
     def window_builds():
