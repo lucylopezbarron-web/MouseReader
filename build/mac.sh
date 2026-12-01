@@ -9,6 +9,7 @@ export PYTHONPATH="$PWD/src"
 python3 -m PyInstaller --noconfirm --clean --windowed \
   --name MouseReader --paths src \
   --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
+  --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
   --add-data "assets:assets" run.py
 hdiutil create -volname MouseReader -srcfolder dist/MouseReader.app -ov -format UDZO dist/MouseReader.dmg
 echo "done: dist/MouseReader.dmg"

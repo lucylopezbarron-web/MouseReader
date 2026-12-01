@@ -12,6 +12,7 @@ if errorlevel 1 goto :fail
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name MouseReader --paths src ^
   --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime ^
+  --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker ^
   --add-data "assets;assets" run.py
 if errorlevel 1 goto :fail
 echo done: dist\MouseReader.exe

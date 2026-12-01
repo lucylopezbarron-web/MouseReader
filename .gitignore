@@ -15,3 +15,6 @@ PLAN.md
 
 # This machine's copy of a library Ubuntu sometimes lacks; not part of the app.
 vendor/
+
+# PyInstaller scratch space while packing.
+build/tmp/

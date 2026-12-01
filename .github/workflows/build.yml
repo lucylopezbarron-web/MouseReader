@@ -35,15 +35,24 @@ jobs:
         env:
           PYTHONPATH: src
 
+      - name: Linux needs a window library
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0
+
       - name: Pack one file
         shell: bash
         run: |
           sep=":"
           if [ "${{ runner.os }}" = "Windows" ]; then sep=";"; fi
+          extra=""
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            extra="--add-binary /usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0:."
+          fi
           python -m PyInstaller --noconfirm --clean --onefile --windowed \
             --name MouseReader --paths src \
             --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
-            --add-data "assets${sep}assets" run.py
+            --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
+            --add-data "assets${sep}assets" $extra run.py
 
       - uses: actions/upload-artifact@v4
         with:
