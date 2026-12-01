@@ -130,6 +130,8 @@ class Window(QMainWindow):
 
         self.ears = ears.Ears()
         self._live_busy = False
+        self._live_words = ""
+        self._heard_until = 0
         self._listen_timer = QTimer(self)
         self._listen_timer.timeout.connect(self.ears.pour)
         self._live_timer = QTimer(self)
@@ -347,7 +349,9 @@ class Window(QMainWindow):
         if not self.isVisible() or self.isMinimized():
             return
         idle = time.time() - self._last_touch
-        if self.settings["auto_min"] and idle >= 60:
+        # Never shrink away while it is reading: the words on screen are the
+        # one place a person can see what is being said.
+        if self.settings["auto_min"] and idle >= 60 and not self.watcher.talking:
             self._wake()
             self.showMinimized()
             log("window shrunk to the taskbar")
@@ -419,6 +423,8 @@ class Window(QMainWindow):
                 self.talk_status.setText("The microphone would not open: %s" % e)
                 return
             self.heard.clear()
+            self._live_words = ""
+            self._heard_until = 0
             self.talk.setText("Stop")
             self.talk_status.setText("Listening. Words appear as I hear them.")
             self._listen_timer.start(60)
@@ -446,14 +452,19 @@ class Window(QMainWindow):
         self.heard_text.emit(text)
 
     def _live_tick(self):
-        """Peek at what has been said so far, so words appear while talking."""
+        """Peek at what has been said so far, so words appear while talking.
+
+        Only the sound that has arrived since the last peek is handed over.
+        The whole recording every time made a long speech crawl.
+        """
         if self._live_busy:
             return
         samples = self.ears.snapshot()
-        if samples is None or len(samples) < 16000 * 0.6:
+        piece, self._heard_until = ears.fresh(samples, self._heard_until)
+        if piece is None or len(piece) < 16000 * 0.6:
             return
         self._live_busy = True
-        threading.Thread(target=self._live_listen, args=(samples,), daemon=True).start()
+        threading.Thread(target=self._live_listen, args=(piece,), daemon=True).start()
 
     def _live_listen(self, samples):
         try:
@@ -471,10 +482,12 @@ class Window(QMainWindow):
     def _show_live(self, text):
         if self.talk.isChecked():
             self._apply_language()
-            self.heard.setPlainText(text)
+            self._live_words = (self._live_words + " " + text).strip()
+            self.heard.setPlainText(self._live_words)
             self.heard.moveCursor(QTextCursor.End)
 
     def _show_heard(self, text):
+        self._live_words = text
         if text:
             self._apply_language()
             self.heard.setPlainText(text)
@@ -489,6 +502,7 @@ class Window(QMainWindow):
 
     def _on_clear_talk(self):
         self.heard.clear()
+        self._live_words = ""
         self.talk_status.setText("")
 
     def _on_copy_talk(self):
@@ -594,9 +608,14 @@ class Window(QMainWindow):
         self.activateWindow()
 
     def closeEvent(self, event):
-        """Closing the window hides it; the app keeps reading in the tray."""
-        if self.tray.isVisible():
+        """Closing the window hides it; the app keeps reading in the tray.
+
+        On a desktop with no tray there would be no way back to it, so there
+        closing the window closes the app, which is what it looks like.
+        """
+        if QSystemTrayIcon.isSystemTrayAvailable() and self.tray.isVisible():
             event.ignore()
             self.hide()
         else:
             event.accept()
+            QApplication.quit()

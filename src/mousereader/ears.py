@@ -111,6 +111,18 @@ class Ears:
         return samples
 
 
+def fresh(samples, since: int, overlap: int = WANTED_RATE * 2 // 5):
+    """The sound not looked at yet, with a little of the end taken again.
+
+    Typing as the person talks used to hand the whole recording over every
+    time, so a long speech got slower and slower. Only the new part is given.
+    """
+    if samples is None or len(samples) <= since:
+        return None, since
+    start = max(0, since - overlap)
+    return samples[start:], len(samples)
+
+
 def loaded() -> bool:
     return _model is not None
 

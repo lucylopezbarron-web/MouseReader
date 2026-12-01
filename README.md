@@ -65,7 +65,8 @@ keeps it on your computer. Nothing is sent anywhere.
 
 On, off, which voice, speed, volume, how long it waits before speaking, and
 what it listens to. Settings save as you change them. Closing the window hides
-it in the tray; it keeps reading.
+it in the tray; it keeps reading. On a desktop with no tray, closing the window
+closes the app.
 
 ## Run it from the source
 

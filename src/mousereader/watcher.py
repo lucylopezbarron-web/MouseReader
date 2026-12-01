@@ -82,6 +82,11 @@ class Watcher:
         self._last_copy = ""
 
     # ----- what the window asks for -------------------------------------
+    @property
+    def talking(self) -> bool:
+        """True while words are being said, so the window can leave it alone."""
+        return self._talking
+
     def start(self):
         if self._thread and self._thread.is_alive():
             return

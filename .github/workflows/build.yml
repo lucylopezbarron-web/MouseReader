@@ -54,10 +54,31 @@ jobs:
             --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
             --add-data "assets${sep}assets" $extra run.py
 
+      - name: Make the Mac download one file
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # A Mac person expects one thing to open, not a folder.
+          hdiutil create -volname MouseReader -srcfolder dist/MouseReader.app \
+            -ov -format UDZO dist/MouseReader.dmg
+          rm -rf dist/MouseReader.app
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: dist/*
+
+      # A tag is a version people download, so the files go on the release.
+      - name: Attach the file to its release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "MouseReader $GITHUB_REF_NAME" \
+              --notes "Offline reading out loud for Windows, Mac and Linux." || true
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
   # No Mac to test on, so one of GitHub's own Macs does the looking. It runs
   # the app, puts a real click into the machine, and says what happened.
