@@ -10,7 +10,7 @@ rem The voice is too big for the repository, so it is fetched once before packin
 if not exist assets\kokoro-v1.0.onnx python -m mousereader.fetch_voice
 if errorlevel 1 goto :fail
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name MouseReader --paths src ^
+  --name MouseReader --paths src --icon assets\icon.ico ^
   --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime ^
   --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker ^
   --add-data "assets;assets" run.py

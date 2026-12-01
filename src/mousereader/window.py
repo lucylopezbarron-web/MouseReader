@@ -23,9 +23,13 @@ from .watcher import Watcher, log
 
 
 def _icon() -> QIcon:
-    logo = assets_dir() / "logo.png"
-    if logo.exists():
-        icon = QIcon(str(logo))
+    # icon.png is the head alone, cropped square, so it still reads in a
+    # taskbar. logo.png is the whole mouse and is only used inside the window.
+    for name in ("icon.png", "logo.png"):
+        picture = assets_dir() / name
+        if not picture.exists():
+            continue
+        icon = QIcon(str(picture))
         if not icon.isNull():
             return icon
     pix = QPixmap(64, 64)

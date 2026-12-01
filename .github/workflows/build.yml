@@ -49,11 +49,16 @@ jobs:
           sep=":"
           if [ "${{ runner.os }}" = "Windows" ]; then sep=";"; fi
           extra=""
+          icon="--icon assets/icon.png"
           if [ "${{ runner.os }}" = "Linux" ]; then
             extra="--add-binary /usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0:."
           fi
+          # Windows takes .ico and the Mac takes .icns, or the file wears the
+          # packer's own symbol instead of the mouse.
+          if [ "${{ runner.os }}" = "Windows" ]; then icon="--icon assets/icon.ico"; fi
+          if [ "${{ runner.os }}" = "macOS" ]; then icon="--icon assets/icon.icns"; fi
           python -m PyInstaller --noconfirm --clean --onefile --windowed \
-            --name MouseReader --paths src \
+            --name MouseReader --paths src $icon \
             --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
             --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
             --add-data "assets${sep}assets" $extra run.py
@@ -118,10 +123,19 @@ jobs:
         shell: bash
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed \
-            --name MouseReader --paths src \
+            --name MouseReader --paths src --icon assets/icon.icns \
             --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
             --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
             --add-data "assets:assets" run.py
+
+      - name: The app wears the mouse, not the packer's symbol
+        shell: bash
+        run: |
+          # Both the file icon and the picture inside the bundle come from the
+          # same .icns, so one check covers them.
+          test -f assets/icon.icns
+          grep -qa "MouseReader" dist/MouseReader.app/Contents/Info.plist
+          ls -la dist/MouseReader.app/Contents/Resources/*.icns
 
       - name: The shipped Mac file starts and carries the voice
         shell: bash

@@ -7,7 +7,7 @@ python3 -m pip install -r requirements.txt pyinstaller
 export PYTHONPATH="$PWD/src"
 [ -f assets/kokoro-v1.0.onnx ] || python3 -m mousereader.fetch_voice
 python3 -m PyInstaller --noconfirm --clean --windowed \
-  --name MouseReader --paths src \
+  --name MouseReader --paths src --icon assets/icon.icns \
   --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
   --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
   --add-data "assets:assets" run.py
