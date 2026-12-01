@@ -33,6 +33,34 @@ def _write_wav(samples, rate, volume) -> str:
     return path
 
 
+class _WinSound:
+    """A sound playing on its own thread, answering like the others do.
+
+    Windows has no player program to start, so the sound runs on a thread.
+    The rest of the app asks "are you still playing?" the same way it asks a
+    program, so this answers in that shape instead of being a bare thread.
+    """
+
+    def __init__(self, path):
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._run, args=(path,), daemon=True)
+        self._thread.start()
+
+    def _run(self, path):
+        try:
+            import winsound
+            winsound.PlaySound(path, winsound.SND_FILENAME)
+        except Exception:
+            pass
+        finally:
+            self._done.set()
+            _forget(path)
+
+    def poll(self):
+        """None while it is still playing, 0 once it is finished."""
+        return None if not self._done.is_set() else 0
+
+
 class Player:
     """One sound at a time. A new one always cuts the old one dead."""
 
@@ -54,16 +82,7 @@ class Player:
 
     def _start(self, path):
         if sys.platform == "win32":
-            import winsound
-
-            def run():
-                try:
-                    winsound.PlaySound(path, winsound.SND_FILENAME)
-                finally:
-                    _forget(path)
-            t = threading.Thread(target=run, daemon=True)
-            t.start()
-            return t
+            return _WinSound(path)
 
         if sys.platform == "darwin":
             cmd = ["afplay", path]
@@ -88,12 +107,10 @@ class Player:
         if proc is None:
             return
         try:
-            if isinstance(proc, threading.Thread):
-                # On Windows the sound plays on its own thread and has to be
-                # told to stop, or it keeps talking after a click.
-                if sys.platform == "win32":
-                    import winsound
-                    winsound.PlaySound(None, winsound.SND_PURGE)
+            if isinstance(proc, _WinSound):
+                # Arg-less PlaySound stops whatever this app is playing.
+                import winsound
+                winsound.PlaySound(None, 0)
                 return
             if proc.poll() is None:
                 proc.kill()

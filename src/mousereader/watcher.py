@@ -248,17 +248,26 @@ class Watcher:
     def _watch_clicks(self):
         """A click anywhere stops the talking. Watching only; never grabbing."""
         was_down = doors.mouse_pressed()
+        said = False
         while not self._stop.wait(CLICK_POLL):
-            down = doors.mouse_pressed()
-            # Only a click while words are actually being heard stops them. A
-            # click made while the sound is still being made used to cancel it,
-            # which is exactly what a person is doing while waiting.
-            # With Multiple on, a click never stops anything: the person is
-            # picking the next thing to queue.
-            if (down and not was_down and self._talking and self.settings["click_stops"]
-                    and not self.settings["queue"] and self.player.playing()):
-                self.hush("mouse click")
-            was_down = down
+            try:
+                down = doors.mouse_pressed()
+                # Only a click while words are actually being heard stops them. A
+                # click made while the sound is still being made used to cancel it,
+                # which is exactly what a person is doing while waiting.
+                # With Multiple on, a click never stops anything: the person is
+                # picking the next thing to queue.
+                if (down and not was_down and self._talking and self.settings["click_stops"]
+                        and not self.settings["queue"] and self.player.playing()):
+                    self.hush("mouse click")
+                was_down = down
+            except Exception as e:
+                # Asking about the mouse can fail for a moment. The watch has to
+                # outlive that, or clicking stops working for the rest of the run.
+                if not said:
+                    said = True
+                    log("click watch stumbled: %s" % e)
+                time.sleep(0.05)
 
     def _watch_selection(self):
         """On Windows: a drag across words is a highlight, so read it.
