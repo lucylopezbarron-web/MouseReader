@@ -95,11 +95,11 @@ jobs:
       - name: The shipped Mac file starts and carries the voice
         shell: bash
         run: |
-          find dist -name 'kokoro-v1.0.onnx' -size +100M | head -3
-          find dist -name 'kokoro-v1.0.onnx' -size +100M | grep -q . || { echo "the voice is not inside the Mac app"; exit 1; }
+          # A one-file build keeps the voice inside the file, so the app is
+          # asked for its voice list: it stops with 2 if the voice is missing.
           set +e
           dist/MouseReader.app/Contents/MacOS/MouseReader --voices > /tmp/voices.txt 2>&1
           code=$?
           head -5 /tmp/voices.txt
           echo "exit code from the Mac app: $code"
-          test $code -eq 0 || { echo "the Mac app would not start"; exit 1; }
+          test $code -eq 0 || { echo "the Mac app would not start, or has no voice inside"; exit 1; }
