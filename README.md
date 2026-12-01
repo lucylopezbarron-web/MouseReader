@@ -32,8 +32,12 @@ Look at the **Releases** page on the right, pick your computer:
 | macOS | `MouseReader.dmg` | Open it, drag MouseReader to Applications. First time: right-click, Open. |
 | Linux | `MouseReader` | Make it executable, double click. |
 
-The voice is inside each one, so there is nothing else to install and nothing
+The voice is inside each one, so there is nothing else to download and nothing
 to set up. It works with no internet connection.
+
+On Linux only, one small program has to be on the machine for it to hear
+anything: `xclip` or `xsel`. `sudo pacman -S xclip` on Arch, `sudo apt install
+xclip` on Ubuntu and Debian. Without one the window opens and stays silent.
 
 ## What it reads
 
