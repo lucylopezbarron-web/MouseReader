@@ -58,3 +58,48 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: dist/*
+
+  # No Mac to test on, so one of GitHub's own Macs does the looking. It runs
+  # the app, puts a real click into the machine, and says what happened.
+  mac-check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Fetch the voice
+        run: python -m mousereader.fetch_voice
+        env:
+          PYTHONPATH: src
+
+      - name: Look at the app on a real Mac
+        run: python tools/mac_check.py
+        env:
+          PYTHONPATH: src
+
+      - name: Build the Mac file the way it ships
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name MouseReader --paths src \
+            --collect-all faster_whisper --collect-all ctranslate2 --collect-all onnxruntime \
+            --collect-all kokoro_onnx --collect-all espeakng_loader --collect-all spellchecker \
+            --add-data "assets:assets" run.py
+
+      - name: The shipped Mac file starts and carries the voice
+        shell: bash
+        run: |
+          find dist -name 'kokoro-v1.0.onnx' -size +100M | head -3
+          find dist -name 'kokoro-v1.0.onnx' -size +100M | grep -q . || { echo "the voice is not inside the Mac app"; exit 1; }
+          set +e
+          dist/MouseReader.app/Contents/MacOS/MouseReader --voices > /tmp/voices.txt 2>&1
+          code=$?
+          head -5 /tmp/voices.txt
+          echo "exit code from the Mac app: $code"
+          test $code -eq 0 || { echo "the Mac app would not start"; exit 1; }

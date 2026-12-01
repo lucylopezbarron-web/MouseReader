@@ -85,12 +85,31 @@ def _mouse_pressed_windows() -> bool:
     return False
 
 
+def _mouse_pressed_mac() -> bool:
+    """macOS: ask the system whether a button is down right now.
+
+    This asks for the button's state, it does not watch the clicks as they
+    happen, so the person is not asked to grant anything for it.
+    """
+    try:
+        import Quartz
+        state = getattr(Quartz, "kCGEventSourceStateCombinedSessionState", 0)
+        for button in (0, 1, 2):  # left, right, middle
+            if Quartz.CGEventSourceButtonState(state, button):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def mouse_pressed() -> bool:
     """True if any mouse button is held right now."""
     if sys.platform == "linux":
         return _mouse_pressed_linux()
     if sys.platform == "win32":
         return _mouse_pressed_windows()
+    if sys.platform == "darwin":
+        return _mouse_pressed_mac()
     return False
 
 
