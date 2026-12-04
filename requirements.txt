@@ -2,6 +2,7 @@ kokoro-onnx
 numpy
 pyperclip
 python-xlib; sys_platform == "linux"
+evdev; sys_platform == "linux"
 pyobjc-framework-Quartz; sys_platform == "darwin"
 PySide6-Essentials
 PySide6-Addons

@@ -273,15 +273,20 @@ class Watcher:
         """A click anywhere stops the talking. Watching only; never grabbing."""
         was_down = doors.mouse_pressed()
         said = False
+        down_streak = 1 if was_down else 0
         while not self._stop.wait(CLICK_POLL):
             try:
                 down = doors.mouse_pressed()
                 # A click while words are being said stops them, even if the
                 # sound for the next piece is still being made. A click that
                 # only queues the next thing never stops anything.
-                if down and not was_down:
+                if down:
+                    down_streak += 1
+                else:
+                    down_streak = 0
+                if down_streak == 2 and not was_down:
                     self._click_stopped()
-                was_down = down
+                was_down = down_streak >= 2
             except Exception as e:
                 # Asking about the mouse can fail for a moment. The watch has to
                 # outlive that, or clicking stops working for the rest of the run.

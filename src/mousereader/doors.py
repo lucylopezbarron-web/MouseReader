@@ -14,8 +14,12 @@ def highlight() -> str:
     """What the mouse has highlighted, on Linux. Empty elsewhere."""
     if sys.platform != "linux":
         return ""
-    for cmd in (["xclip", "-o", "-selection", "primary"],
-                ["xsel", "-o", "--primary"]):
+    cmds = []
+    if os.environ.get("WAYLAND_DISPLAY"):
+        cmds.append(["wl-paste", "--primary", "--no-newline"])
+    cmds += (["xclip", "-o", "-selection", "primary"],
+             ["xsel", "-o", "--primary"])
+    for cmd in cmds:
         try:
             done = subprocess.run(cmd, capture_output=True, timeout=2)
         except Exception:
@@ -33,8 +37,12 @@ def copied() -> str:
     question with no time limit once froze the whole thing.
     """
     if sys.platform == "linux":
-        for cmd in (["xclip", "-o", "-selection", "clipboard"],
-                    ["xsel", "-o", "--clipboard"]):
+        cmds = []
+        if os.environ.get("WAYLAND_DISPLAY"):
+            cmds.append(["wl-paste", "--no-newline"])
+        cmds += (["xclip", "-o", "-selection", "clipboard"],
+                 ["xsel", "-o", "--clipboard"])
+        for cmd in cmds:
             try:
                 done = subprocess.run(cmd, capture_output=True, timeout=1)
             except Exception:
@@ -62,6 +70,7 @@ def speakable(text: str) -> bool:
 
 
 def _mouse_pressed_linux() -> bool:
+    # Under X11, ask the X server.
     try:
         from Xlib import display
         d = getattr(_mouse_pressed_linux, "_display", None)
@@ -69,9 +78,43 @@ def _mouse_pressed_linux() -> bool:
             d = display.Display()
             _mouse_pressed_linux._display = d
         mask = d.screen().root.query_pointer().mask
-        return bool(mask & 0x1F00)
+        if mask & 0x1F00:
+            return True
+        # On a real X11 session mask would be nonzero while pressed; a zero
+        # mask here usually means we are under Wayland/XWayland, where Xlib
+        # cannot see buttons. Fall through to evdev.
+        if not os.environ.get("WAYLAND_DISPLAY"):
+            return False
     except Exception:
-        return False
+        pass
+    # Wayland: read button state straight from the kernel's mouse devices.
+    try:
+        import evdev
+        from evdev import ecodes
+        devs = getattr(_mouse_pressed_linux, "_evdev_devs", None)
+        if devs is None:
+            devs = []
+            for path in evdev.list_devices():
+                try:
+                    dev = evdev.InputDevice(path)
+                except Exception:
+                    continue
+                caps = dev.capabilities()
+                keys = caps.get(ecodes.EV_KEY, [])
+                if ecodes.BTN_LEFT in keys:
+                    devs.append(dev)
+            _mouse_pressed_linux._evdev_devs = devs
+        for dev in devs:
+            try:
+                if ecodes.BTN_LEFT in dev.active_keys() \
+                        or ecodes.BTN_RIGHT in dev.active_keys() \
+                        or ecodes.BTN_MIDDLE in dev.active_keys():
+                    return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
 
 
 def _mouse_pressed_windows() -> bool:
